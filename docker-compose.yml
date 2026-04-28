@@ -1,0 +1,54 @@
+version: '3.9'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      retries: 5
+
+  postgres-donation:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: donation_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+
+  postgres-donor:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: donor_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+
+  donation-service:
+    build: ./donation-service
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres-donation:5432/donation_db
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      PORT: 3001
+    depends_on:
+      rabbitmq:          { condition: service_healthy }
+      postgres-donation: { condition: service_started }
+
+  donor-service:
+    build: ./donor-service
+    ports:
+      - "3002:3002"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres-donor:5432/donor_db
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      PORT: 3002
+    depends_on:
+      rabbitmq:      { condition: service_healthy }
+      postgres-donor: { condition: service_started }
